@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api/client";
-import type { Campaign, ChurnListItem } from "../api/types";
+import type { Campaign, ChurnListItem, ChurnSearchResponse } from "../api/types";
 import { HowItWorks } from "../components/HowItWorks";
 import { SyntheticBadge } from "../components/SyntheticBadge";
 
@@ -24,9 +24,40 @@ export function MarketingView() {
   const [loadingCampaign, setLoadingCampaign] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [searchInput, setSearchInput] = useState("");
+  const [searchResult, setSearchResult] = useState<ChurnSearchResponse | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
   useEffect(() => {
     api.getChurnList().then(setCustomers);
   }, []);
+
+  function runSearch(e: React.FormEvent) {
+    e.preventDefault();
+    if (!searchInput.trim()) {
+      setSearchResult(null);
+      return;
+    }
+    setSearching(true);
+    setSearchError(null);
+    api
+      .searchChurn(searchInput.trim())
+      .then(setSearchResult)
+      .catch((e) => setSearchError(e.message))
+      .finally(() => setSearching(false));
+  }
+
+  function clearSearch() {
+    setSearchInput("");
+    setSearchResult(null);
+    setSearchError(null);
+  }
+
+  const displayedCustomers = searchResult ? searchResult.results : customers;
+  const activeFilters = searchResult
+    ? Object.entries(searchResult.filter_applied).filter(([, v]) => v !== null && v !== "value_at_risk")
+    : [];
 
   function selectCustomer(customerId: string) {
     setSelectedId(customerId);
@@ -103,14 +134,67 @@ export function MarketingView() {
             "Faded customers are ranked by value-at-risk: historical spend scaled by how likely they were a repeat customer.",
             "A rule-based offer tier is picked from value-at-risk, so high-value customers get a real discount and low-value one-timers don't.",
             "An LLM (Groq / Llama 3.3) writes a personalized message grounded in that customer's real favorite item and restaurant, then a grounding guard verifies it.",
+            "The search box above lets an LLM translate a plain-English question into a structured filter (category, spend tier, recency). The LLM only picks filter values from an allowed list; the actual filtering runs as real code, so results are always a subset of the real faded-customer list.",
           ]}
         />
+      </div>
+
+      <div className="mb-6 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+          Ask in plain English
+        </p>
+        <form onSubmit={runSearch} className="flex gap-2">
+          <input
+            type="text"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="e.g. customers who love burgers and are high value"
+            className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-revi-coral focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={searching}
+            className="gradient-revi-primary rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
+          >
+            {searching ? "Searching..." : "Search"}
+          </button>
+          {searchResult && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-500 hover:border-revi-coral/40"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+        {searchError && <p className="mt-2 text-xs text-red-600">{searchError}</p>}
+        {searchResult && !searchError && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+            <span>An LLM turned that into:</span>
+            {activeFilters.length === 0 ? (
+              <span className="rounded-full bg-gray-100 px-2 py-0.5">no filters matched, showing everyone</span>
+            ) : (
+              activeFilters.map(([key, value]) => (
+                <span key={key} className="rounded-full bg-revi-coral/10 px-2 py-0.5 text-revi-coral">
+                  {key.replace(/_/g, " ")}: {String(value)}
+                </span>
+              ))
+            )}
+            <span>· {searchResult.results.length} matched</span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
           <div className="space-y-2">
-            {customers.map((c) => (
+            {displayedCustomers.length === 0 && (
+              <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+                No faded customers match that search.
+              </div>
+            )}
+            {displayedCustomers.map((c) => (
               <button
                 key={c.customer_id}
                 onClick={() => selectCustomer(c.customer_id)}
@@ -124,7 +208,10 @@ export function MarketingView() {
                 <div className="min-w-0 flex-1">
                   <div className="font-medium text-revi-navy-800">{c.name}</div>
                   <div className="truncate text-xs text-gray-400">
-                    {c.favorite_item_names[0] ?? "no favorite yet"} · {c.recency_days}d ago · {c.num_orders} orders
+                    {c.matched_item_name ?? "no favorite yet"}
+                    {c.matched_category && <span className="text-revi-coral"> ({c.matched_category})</span>}
+                    {" · "}
+                    {c.recency_days}d ago · {c.num_orders} orders
                   </div>
                 </div>
                 <div className="shrink-0 text-right">

@@ -1,6 +1,7 @@
 import type {
   Campaign,
   ChurnListItem,
+  ChurnSearchResponse,
   DemoCustomer,
   MenuItem,
   Restaurant,
@@ -48,6 +49,12 @@ export const api = {
     }),
 
   getChurnList: () => request<ChurnListItem[]>("/churn/list"),
+
+  searchChurn: (query: string) =>
+    request<ChurnSearchResponse>("/churn/search", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    }),
 
   generateCampaign: (customerId: string) =>
     request<Campaign>("/campaign", {

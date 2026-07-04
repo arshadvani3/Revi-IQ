@@ -52,6 +52,18 @@ class ChurnListItem(BaseModel):
     avg_spend: float
     spend_tier: str
     favorite_item_names: list[str]
+    matched_item_name: Optional[str] = None
+    matched_category: Optional[str] = None
+
+
+class ChurnSearchRequest(BaseModel):
+    query: str
+
+
+class ChurnSearchResponse(BaseModel):
+    query: str
+    filter_applied: dict
+    results: list[ChurnListItem]
 
 
 class CampaignRequest(BaseModel):

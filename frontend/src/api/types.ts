@@ -85,6 +85,14 @@ export interface ChurnListItem {
   avg_spend: number;
   spend_tier: string;
   favorite_item_names: string[];
+  matched_item_name: string | null;
+  matched_category: string | null;
+}
+
+export interface ChurnSearchResponse {
+  query: string;
+  filter_applied: Record<string, string | number | null>;
+  results: ChurnListItem[];
 }
 
 export interface Campaign {
