@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  /* Revi brand palette, extracted from getrevi.com's live CSS bundle
+     (gradient-primary and gradient-dark/hero definitions). */
+  --color-revi-coral: #ff4b1f;
+  --color-revi-gold: #ffc71f;
+  --color-revi-navy-950: #091534;
+  --color-revi-navy-900: #0d1c45;
+  --color-revi-navy-800: #102356;
+  --color-revi-navy-700: #112056;
+  --color-revi-navy-600: #182959;
+  --color-revi-navy-500: #1f3675;
+  --color-revi-offwhite: #fafaf8;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--color-revi-offwhite);
+}
+
+.gradient-revi-primary {
+  background: linear-gradient(135deg, var(--color-revi-coral), var(--color-revi-gold));
+}
+
+.gradient-revi-dark {
+  background: linear-gradient(145deg, var(--color-revi-navy-950), var(--color-revi-navy-600));
+}
