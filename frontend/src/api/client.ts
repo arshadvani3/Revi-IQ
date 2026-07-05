@@ -3,6 +3,8 @@ import type {
   ChurnListItem,
   ChurnSearchResponse,
   DemoCustomer,
+  DiscoveryExplain,
+  DiscoveryResult,
   MenuItem,
   Restaurant,
   UpsellCard,
@@ -61,4 +63,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ customer_id: customerId }),
     }),
+
+  getDiscovery: (customerId: string) => request<DiscoveryResult>(`/discovery/${customerId}`),
+
+  getDiscoveryExplain: (customerId: string) => request<DiscoveryExplain>(`/discovery/${customerId}/explain`),
 };

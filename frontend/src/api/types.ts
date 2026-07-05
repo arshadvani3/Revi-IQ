@@ -105,3 +105,35 @@ export interface Campaign {
   grounded: boolean;
   source: string;
 }
+
+export interface DiscoveryResult {
+  customer_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  hero_item_name: string;
+  reason_headline: string;
+  reason_subtext: string;
+  grounded: boolean;
+  source: string;
+  is_cold_start: boolean;
+}
+
+export interface DiscoveryCandidate {
+  restaurant_id: string;
+  restaurant_name: string;
+  similarity_score: number;
+  collaborative_score: number;
+  discovery_score: number;
+  source: string;
+}
+
+export interface DiscoveryExplain {
+  customer_id: string;
+  is_cold_start: boolean;
+  weights: {
+    taste_similarity: number;
+    collaborative: number;
+    formula: string;
+  };
+  ranked_candidates: DiscoveryCandidate[];
+}
