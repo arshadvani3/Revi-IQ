@@ -1,0 +1,15 @@
+{
+  "seed": 42,
+  "generated_at": "2026-07-04T21:22:15.528279",
+  "upsell": {
+    "sample_size": 1653,
+    "hit_rate_at_1": 0.3962,
+    "recall_at_3": 0.6056,
+    "avg_ev": 2.6793
+  },
+  "discovery": {
+    "sample_size": 90,
+    "recall_at_1": 0.9111,
+    "recall_at_3": 1.0
+  }
+}
