@@ -8,11 +8,11 @@ rejected and replaced with a deterministic template fallback so the demo
 never shows a broken card.
 """
 
-import re
 from dataclasses import dataclass
 from typing import Optional
 
 from app.core.llm_client import call_json
+from app.core.reliability.grounding import GroundingSpec, NumericCheck, validate
 
 TEMPERATURE = 0.2
 
@@ -69,34 +69,12 @@ def _template_fallback(item: dict, price: float, cart_items: list) -> tuple:
     return headline, subtext
 
 
-def _validate_grounding(headline: str, subtext: str, item: dict, price: float, cart_items: list) -> bool:
-    """Real validation, not a comment: reject output that references a
-    price other than the one we passed in, or that name-drops a menu-style
-    item name not present in {suggested item} U {cart items}.
-    """
-    text = f"{headline} {subtext}"
-
-    # Price check: any dollar amount mentioned must match the actual price.
-    mentioned_prices = re.findall(r"\$(\d+(?:\.\d{1,2})?)", text)
-    for mentioned in mentioned_prices:
-        if abs(float(mentioned) - price) > 0.001:
-            return False
-
-    # Item-name check: build the set of legitimate item names (suggested
-    # item + cart contents) and make sure the headline's item mention isn't
-    # some other invented name. We do this by requiring the suggested
-    # item's name to actually appear (case-insensitive) — the LLM's whole
-    # job is to promote *this* item, so if it's not named, something's off.
-    allowed_names = {item["name"].lower()} | {c["name"].lower() for c in cart_items}
-    if item["name"].lower() not in text.lower():
-        return False
-
-    # Guard against suspiciously long output that suggests the model went
-    # off-script (e.g. listing a menu).
-    if len(headline) > 140 or len(subtext) > 200:
-        return False
-
-    return True
+def _build_grounding_spec(item: dict, price: float) -> GroundingSpec:
+    return GroundingSpec(
+        required_substrings=[item["name"]],
+        numeric_checks=[NumericCheck(pattern=r"\$(\d+(?:\.\d{1,2})?)", allowed_values={f"{price:.2f}"})],
+        max_field_lengths={"headline": 140, "subtext": 200},
+    )
 
 
 def generate_upsell_card(
@@ -111,16 +89,18 @@ def generate_upsell_card(
         headline = str(result.get("headline", "")).strip()
         subtext = str(result.get("subtext", "")).strip()
 
-        if headline and subtext and _validate_grounding(headline, subtext, item, price, cart_items):
-            return UpsellCard(
-                item_id=item["id"],
-                item_name=item["name"],
-                price=price,
-                headline=headline,
-                subtext=subtext,
-                grounded=True,
-                source="llm",
-            )
+        if headline and subtext:
+            grounding_result = validate({"headline": headline, "subtext": subtext}, _build_grounding_spec(item, price))
+            if grounding_result.passed:
+                return UpsellCard(
+                    item_id=item["id"],
+                    item_name=item["name"],
+                    price=price,
+                    headline=headline,
+                    subtext=subtext,
+                    grounded=True,
+                    source="llm",
+                )
     except Exception:
         pass  # fall through to deterministic template
 

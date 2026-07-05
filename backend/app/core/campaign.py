@@ -7,12 +7,12 @@ rejects/repairs anything that references an item or restaurant outside
 that customer's actual history.
 """
 
-import random
 import re
 from dataclasses import dataclass
 from typing import Optional
 
 from app.core.llm_client import call_json
+from app.core.reliability.grounding import GroundingSpec, NumericCheck, validate
 
 TEMPERATURE = 0.6
 
@@ -74,37 +74,17 @@ def _template_fallback(profile: dict, favorite_item_name: str, restaurant_name: 
     return subject, body
 
 
-def _validate_grounding(
-    subject: str,
-    body: str,
-    favorite_item_name: str,
-    restaurant_name: str,
-    offer_label: str,
-) -> bool:
-    """Real validation: the message may only reference the given item,
-    restaurant, and offer. We check that the actual favorite item and
-    restaurant are present (the whole point of personalization), and that
-    no other known menu-item-shaped or restaurant-shaped mention leaks in
-    by checking length/discount-number consistency.
-    """
-    text = f"{subject} {body}"
+def _build_grounding_spec(favorite_item_name: str, restaurant_name: str, offer_label: str) -> GroundingSpec:
+    offer_numbers = set(re.findall(r"(\d+)\s*%", offer_label))
+    numeric_checks = []
+    if offer_numbers:
+        numeric_checks.append(NumericCheck(pattern=r"(\d+)\s*%", allowed_values=offer_numbers))
 
-    if restaurant_name.lower() not in text.lower():
-        return False
-    if favorite_item_name.lower() not in text.lower():
-        return False
-
-    # Any percent-off number mentioned must match the offer given.
-    offer_numbers = re.findall(r"(\d+)\s*%", offer_label)
-    mentioned_numbers = re.findall(r"(\d+)\s*%", text)
-    if offer_numbers and mentioned_numbers:
-        if set(mentioned_numbers) - set(offer_numbers):
-            return False
-
-    if len(subject) > 120 or len(body) > 500:
-        return False
-
-    return True
+    return GroundingSpec(
+        required_substrings=[favorite_item_name, restaurant_name],
+        numeric_checks=numeric_checks,
+        max_field_lengths={"subject": 120, "body": 500},
+    )
 
 
 def generate_campaign(
@@ -122,17 +102,20 @@ def generate_campaign(
         subject = str(result.get("subject", "")).strip()
         body = str(result.get("body", "")).strip()
 
-        if subject and body and _validate_grounding(subject, body, favorite_item_name, restaurant_name, offer_label):
-            return Campaign(
-                customer_id=profile["customer_id"],
-                subject=subject,
-                body=body,
-                suggested_offer=offer_label,
-                offer_tier=offer_tier,
-                channel=channel,
-                grounded=True,
-                source="llm",
-            )
+        if subject and body:
+            spec = _build_grounding_spec(favorite_item_name, restaurant_name, offer_label)
+            grounding_result = validate({"subject": subject, "body": body}, spec)
+            if grounding_result.passed:
+                return Campaign(
+                    customer_id=profile["customer_id"],
+                    subject=subject,
+                    body=body,
+                    suggested_offer=offer_label,
+                    offer_tier=offer_tier,
+                    channel=channel,
+                    grounded=True,
+                    source="llm",
+                )
     except Exception:
         pass  # fall through to deterministic template
 
