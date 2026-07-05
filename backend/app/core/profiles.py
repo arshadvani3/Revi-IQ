@@ -165,6 +165,9 @@ def build_profiles(data: dict, now: Optional[datetime] = None) -> dict:
             "preferred_time_of_day": preferred_time_of_day,
             "first_order_at": first_order.isoformat(),
             "last_order_at": last_order.isoformat(),
+            "home_cluster": customer_meta.get("home_cluster"),
+            "visited_restaurants": customer_meta.get("visited_restaurants", []),
+            "dietary_restriction": customer_meta.get("dietary_restriction"),
         }
 
     return profiles
