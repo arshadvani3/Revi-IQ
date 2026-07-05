@@ -3,11 +3,13 @@ intelligence once at startup and holds them in memory. No DB needed for
 this demo — the whole dataset comfortably fits in memory.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app.core.discovery import build_all_customer_taste_vectors, build_all_restaurant_taste_vectors
 from app.core.item_intelligence import build_co_occurrence, build_item_embeddings
 from app.core.profiles import build_profiles, load_raw_data
 from app.core.upsell import compute_item_popularity
+from app.data.menus import RESTAURANT_CLUSTERS
 
 
 @dataclass
@@ -20,6 +22,10 @@ class AppState:
     co_occurrence: dict
     embeddings: dict
     item_popularity: dict
+    customer_taste_vectors: dict = field(default_factory=dict)
+    restaurant_taste_vectors: dict = field(default_factory=dict)
+    restaurant_clusters: dict = field(default_factory=dict)
+    customer_visited_restaurants: dict = field(default_factory=dict)
 
     def menu_item(self, item_id: str):
         for items in self.menus.values():
@@ -46,6 +52,12 @@ def load_state() -> AppState:
     embeddings = build_item_embeddings(data["menus"])
     item_popularity = compute_item_popularity(data["orders"])
 
+    customer_taste_vectors = build_all_customer_taste_vectors(data["orders"], profiles, embeddings)
+    restaurant_taste_vectors = build_all_restaurant_taste_vectors(data["menus"], embeddings, item_popularity)
+    customer_visited_restaurants = {
+        c["customer_id"]: set(c.get("visited_restaurants", [])) for c in data["customers"]
+    }
+
     _state = AppState(
         restaurants=data["restaurants"],
         menus=data["menus"],
@@ -55,6 +67,10 @@ def load_state() -> AppState:
         co_occurrence=co_occurrence,
         embeddings=embeddings,
         item_popularity=item_popularity,
+        customer_taste_vectors=customer_taste_vectors,
+        restaurant_taste_vectors=restaurant_taste_vectors,
+        restaurant_clusters=RESTAURANT_CLUSTERS,
+        customer_visited_restaurants=customer_visited_restaurants,
     )
     return _state
 

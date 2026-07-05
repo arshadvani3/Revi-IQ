@@ -1,6 +1,6 @@
 """Revi IQ FastAPI app. Loads the synthetic dataset + foundation once at
-startup, then serves the two revenue-lever endpoints (upsell, churn/
-campaign) plus read-only catalog endpoints for the frontend.
+startup, then serves the three revenue-lever endpoints (upsell, churn/
+campaign, discovery) plus read-only catalog endpoints for the frontend.
 """
 
 from contextlib import asynccontextmanager
@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 load_dotenv()
 
-from app.routers import catalog, churn, upsell
+from app.routers import catalog, churn, discovery, upsell
 from app.state import load_state
 
 
@@ -33,6 +33,7 @@ app.add_middleware(
 app.include_router(catalog.router, tags=["catalog"])
 app.include_router(upsell.router, tags=["upsell"])
 app.include_router(churn.router, tags=["churn"])
+app.include_router(discovery.router, tags=["discovery"])
 
 
 @app.get("/health")

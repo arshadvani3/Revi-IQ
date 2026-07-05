@@ -79,3 +79,31 @@ class CampaignResponse(BaseModel):
     channel: str
     grounded: bool
     source: str
+
+
+class DiscoveryCandidateResponse(BaseModel):
+    restaurant_id: str
+    restaurant_name: str
+    similarity_score: float
+    collaborative_score: float
+    discovery_score: float
+    source: str
+
+
+class DiscoveryResponse(BaseModel):
+    customer_id: str
+    restaurant_id: str
+    restaurant_name: str
+    hero_item_name: str
+    reason_headline: str
+    reason_subtext: str
+    grounded: bool
+    source: str
+    is_cold_start: bool
+
+
+class DiscoveryExplainResponse(BaseModel):
+    customer_id: str
+    is_cold_start: bool
+    weights: dict
+    ranked_candidates: list[DiscoveryCandidateResponse]
