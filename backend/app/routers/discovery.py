@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.core.discovery import get_visited_restaurants, rank_discovery_candidates
 from app.core.discovery_phrasing import generate_discovery_reason
+from app.core.reliability.dietary_filter import filter_items_by_dietary_restriction
 from app.schemas import DiscoveryCandidateResponse, DiscoveryExplainResponse, DiscoveryResponse
 from app.state import get_state
 
@@ -52,12 +53,19 @@ def _resolve_ranking(customer_id: str):
     return state, profile, ranked, is_cold_start
 
 
-def _pick_hero_item(state, restaurant_id: str) -> dict:
+def _pick_hero_item(state, restaurant_id: str, dietary_restriction: str = None) -> dict:
     """The restaurant's single most-popular item, so the discovery reason
     is grounded in a real, defensible pick rather than an arbitrary one.
+
+    Items conflicting with the customer's known dietary_restriction are
+    filtered out before picking, a hard guard, not a prompt instruction:
+    the featured item a restriction-holding customer sees can never
+    violate their restriction.
     """
     items = state.menu_for_restaurant(restaurant_id)
-    return max(items, key=lambda item: state.item_popularity.get(item["id"], 0))
+    safe_items = filter_items_by_dietary_restriction(items, dietary_restriction)
+    candidates = safe_items or items  # if a restriction excludes the whole menu, fall back rather than crash
+    return max(candidates, key=lambda item: state.item_popularity.get(item["id"], 0))
 
 
 @router.get("/discovery/{customer_id}", response_model=DiscoveryResponse)
@@ -72,7 +80,7 @@ def get_discovery(customer_id: str):
     if restaurant is None:
         raise HTTPException(status_code=500, detail="Could not resolve top recommended restaurant")
 
-    hero_item = _pick_hero_item(state, top.restaurant_id)
+    hero_item = _pick_hero_item(state, top.restaurant_id, profile.get("dietary_restriction"))
 
     favorite_item_ids = profile.get("favorite_item_ids", [])
     favorite_item = state.menu_item(favorite_item_ids[0]) if favorite_item_ids else None

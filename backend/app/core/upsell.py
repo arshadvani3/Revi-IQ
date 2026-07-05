@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from app.core.item_intelligence import co_occurrence_score, most_similar_items
+from app.core.reliability.dietary_filter import filter_items_by_dietary_restriction
 
 # Weights for the P(accept) blend. Documented here so the formula is
 # inspectable, not tuned magic numbers buried in code.
@@ -59,11 +60,18 @@ def generate_candidates(
     co_occurrence: dict,
     embeddings: dict,
     item_popularity: dict,
+    dietary_restriction: Optional[str] = None,
 ) -> list:
     """Return a list of candidate item dicts (from menu_items) not already
     in the cart, sourced from co-occurrence with cart items, broadened by
     embedding similarity if co-occurrence signal is thin.
+
+    If dietary_restriction is set, items carrying that tag are filtered out
+    of menu_items up front, as a hard pre-ranking guard: a customer with a
+    known restriction must never see a violating item as a candidate, no
+    matter how strong its co-occurrence score would otherwise be.
     """
+    menu_items = filter_items_by_dietary_restriction(menu_items, dietary_restriction)
     cart_set = set(cart_item_ids)
     menu_by_id = {item["id"]: item for item in menu_items}
 
@@ -191,7 +199,8 @@ def get_upsell_ranking(
     """End-to-end: candidates -> ranked EV list. Empty cart is handled by
     generate_candidates falling through to the popularity fallback.
     """
+    dietary_restriction = profile.get("dietary_restriction") if profile else None
     candidates = generate_candidates(
-        cart_item_ids, restaurant_id, menu_items, co_occurrence, embeddings, item_popularity
+        cart_item_ids, restaurant_id, menu_items, co_occurrence, embeddings, item_popularity, dietary_restriction
     )
     return rank_candidates(candidates, cart_item_ids, co_occurrence, profile)
