@@ -1,8 +1,22 @@
 import { useState } from "react";
+import { TrustAndSafetyPanel } from "./components/TrustAndSafetyPanel";
+import { DiscoverView } from "./views/DiscoverView";
 import { KioskView } from "./views/KioskView";
 import { MarketingView } from "./views/MarketingView";
 
-type Tab = "kiosk" | "marketing";
+type Tab = "kiosk" | "marketing" | "discover";
+
+const TAB_LABELS: Record<Tab, string> = {
+  kiosk: "Kiosk",
+  marketing: "Marketing",
+  discover: "Discover",
+};
+
+const TAB_VIEWS: Record<Tab, () => React.ReactElement> = {
+  kiosk: () => <KioskView />,
+  marketing: () => <MarketingView />,
+  discover: () => <DiscoverView />,
+};
 
 function App() {
   const [tab, setTab] = useState<Tab>("kiosk");
@@ -19,31 +33,24 @@ function App() {
             <span className="hidden text-xs text-gray-400 sm:inline">customer intelligence demo</span>
           </div>
           <nav className="flex gap-1 rounded-lg bg-gray-100 p-1">
-            <button
-              onClick={() => setTab("kiosk")}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
-                tab === "kiosk"
-                  ? "gradient-revi-primary text-white shadow-sm"
-                  : "text-gray-500 hover:text-revi-navy-800"
-              }`}
-            >
-              Kiosk
-            </button>
-            <button
-              onClick={() => setTab("marketing")}
-              className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
-                tab === "marketing"
-                  ? "gradient-revi-primary text-white shadow-sm"
-                  : "text-gray-500 hover:text-revi-navy-800"
-              }`}
-            >
-              Marketing
-            </button>
+            {(Object.keys(TAB_LABELS) as Tab[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
+                  tab === t ? "gradient-revi-primary text-white shadow-sm" : "text-gray-500 hover:text-revi-navy-800"
+                }`}
+              >
+                {TAB_LABELS[t]}
+              </button>
+            ))}
           </nav>
         </div>
       </header>
 
-      {tab === "kiosk" ? <KioskView /> : <MarketingView />}
+      {TAB_VIEWS[tab]()}
+
+      <TrustAndSafetyPanel />
     </div>
   );
 }
