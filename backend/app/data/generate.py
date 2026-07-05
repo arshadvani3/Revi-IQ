@@ -15,12 +15,27 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from app.data.menus import MENUS, RESTAURANTS
+from app.data.menus import MENUS, RESTAURANT_CLUSTERS, RESTAURANTS
 
 SEED = 42
 NUM_CUSTOMERS = 400
 SIM_DAYS = 182  # ~6 months
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
+# Dietary restrictions assigned to a subset of customers, drawn from the same
+# tag vocabulary as menu item dietary_tags. ~10% of customers get one.
+DIETARY_RESTRICTIONS = ["vegetarian", "contains-nuts", "contains-dairy", "gluten-free"]
+DIETARY_RESTRICTION_RATE = 0.10
+
+# Weighted so "savory" (2 restaurants) and "sweet" (2 restaurants) get most
+# customers, "light" (1 restaurant) gets a smaller share, roughly
+# proportional to restaurant count per cluster.
+CLUSTER_WEIGHTS = {"savory": 0.4, "sweet": 0.4, "light": 0.2}
+
+# Share of customers who patronize a second restaurant within their home
+# cluster (taste-clustered, never cross-cluster) vs. staying single-restaurant.
+SECOND_RESTAURANT_RATE = 0.30
+PRIMARY_RESTAURANT_ORDER_SHARE = 0.75  # when a customer has 2 restaurants
 
 FIRST_NAMES = [
     "Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Jamie", "Avery",
@@ -103,6 +118,9 @@ class CustomerArchetype:
     archetype: str  # "regular" | "occasional" | "one_timer" | "faded_regular"
     num_orders: int
     favorite_item_ids: list
+    home_cluster: str
+    visited_restaurants: list  # 1-2 restaurant ids, always within home_cluster
+    dietary_restriction: str = None
 
 
 def _weighted_choice(rng: random.Random, options, weights):
@@ -163,6 +181,41 @@ def _pick_cart(rng: random.Random, restaurant_id: str, favorite_item_ids: list) 
     return cart
 
 
+def _assign_cluster_and_restaurants(rng: random.Random) -> tuple:
+    """Pick a home taste cluster, then 1-2 restaurants within that cluster
+    only. This is what makes customer visit patterns sparse and taste-
+    clustered rather than uniform across the whole network: a savory-cluster
+    customer never visits boba_shop or coffee_cart, so there's a genuine
+    unvisited-but-similar restaurant for the discovery lever to recommend.
+    """
+    clusters = list(CLUSTER_WEIGHTS.keys())
+    weights = list(CLUSTER_WEIGHTS.values())
+    cluster = rng.choices(clusters, weights=weights, k=1)[0]
+
+    cluster_restaurants = RESTAURANT_CLUSTERS[cluster]
+    primary = rng.choice(cluster_restaurants)
+
+    visited = [primary]
+    if len(cluster_restaurants) > 1 and rng.random() < SECOND_RESTAURANT_RATE:
+        remaining = [r for r in cluster_restaurants if r != primary]
+        visited.append(rng.choice(remaining))
+
+    return cluster, visited
+
+
+def _pick_restaurant_for_order(rng: random.Random, visited_restaurants: list) -> str:
+    """Choose which of the customer's 1-2 visited restaurants this order is
+    at. No visits outside this set: the old "15% uniform random any
+    restaurant" branch is gone, since that was diluting the taste-clustered
+    signal discovery depends on.
+    """
+    if len(visited_restaurants) == 1:
+        return visited_restaurants[0]
+    return _weighted_choice(
+        rng, visited_restaurants, [PRIMARY_RESTAURANT_ORDER_SHARE, 1 - PRIMARY_RESTAURANT_ORDER_SHARE]
+    )
+
+
 def _assign_archetype(rng: random.Random) -> tuple:
     """Return (archetype, num_orders). Distribution:
     - 15% regulars (15-40 orders, still active)
@@ -193,12 +246,17 @@ def generate(seed: int = SEED, num_customers: int = NUM_CUSTOMERS, sim_days: int
     for i in range(num_customers):
         cid = f"cust_{i:04d}"
         name = f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_INITIALS)}."
-        home_restaurant = rng.choice(RESTAURANTS)["id"]
+        home_cluster, visited_restaurants = _assign_cluster_and_restaurants(rng)
+        home_restaurant = visited_restaurants[0]
         archetype, num_orders = _assign_archetype(rng)
 
         menu_ids = [it["id"] for it in MENUS[home_restaurant]]
         num_favs = rng.randint(1, 3)
         favorite_item_ids = rng.sample(menu_ids, min(num_favs, len(menu_ids)))
+
+        dietary_restriction = None
+        if rng.random() < DIETARY_RESTRICTION_RATE:
+            dietary_restriction = rng.choice(DIETARY_RESTRICTIONS)
 
         customers.append(
             CustomerArchetype(
@@ -208,6 +266,9 @@ def generate(seed: int = SEED, num_customers: int = NUM_CUSTOMERS, sim_days: int
                 archetype=archetype,
                 num_orders=num_orders,
                 favorite_item_ids=favorite_item_ids,
+                home_cluster=home_cluster,
+                visited_restaurants=visited_restaurants,
+                dietary_restriction=dietary_restriction,
             )
         )
 
@@ -224,8 +285,7 @@ def generate(seed: int = SEED, num_customers: int = NUM_CUSTOMERS, sim_days: int
             order_times = [sim_start + timedelta(days=d) for d in order_days]
 
         for ts in order_times:
-            # 85% of the time, order from home restaurant; else branch out.
-            restaurant_id = home_restaurant if rng.random() < 0.85 else rng.choice(RESTAURANTS)["id"]
+            restaurant_id = _pick_restaurant_for_order(rng, visited_restaurants)
             hour, minute = _pick_time_of_day(rng, restaurant_id)
             order_ts = ts.replace(hour=hour, minute=minute, second=0, microsecond=0)
 

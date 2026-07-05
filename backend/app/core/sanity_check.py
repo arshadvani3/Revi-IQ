@@ -106,6 +106,45 @@ def main():
     print()
     print(f"Total profiles: {len(profiles)}  |  Flagged churn_risk: {len(faded)}")
 
+    print()
+    print("=" * 70)
+    print("TASTE CLUSTERS: distribution and visit-pattern sparsity (v2 discovery foundation)")
+    print("=" * 70)
+    cluster_counts = Counter(c["home_cluster"] for c in data["customers"])
+    print("cluster distribution:", dict(cluster_counts))
+    visit_counts = Counter(len(c["visited_restaurants"]) for c in data["customers"])
+    print("restaurants visited per customer:", dict(visit_counts))
+    max_visited = max(len(c["visited_restaurants"]) for c in data["customers"])
+    print(f"max restaurants visited by any one customer: {max_visited} (should be <= 2)")
+
+    print()
+    print("SAMPLE customer per cluster (with dietary_restriction if any):")
+    seen_clusters = set()
+    for c in data["customers"]:
+        if c["home_cluster"] in seen_clusters:
+            continue
+        seen_clusters.add(c["home_cluster"])
+        print(
+            f"  {c['name']:15s} cluster={c['home_cluster']:8s} "
+            f"visits={c['visited_restaurants']}  diet={c['dietary_restriction']}"
+        )
+
+    print()
+    print("=" * 70)
+    print("DIETARY: restriction distribution across customers, tag coverage across menu items")
+    print("=" * 70)
+    diet_counts = Counter(c["dietary_restriction"] for c in data["customers"])
+    print("customer dietary_restriction distribution:", dict(diet_counts))
+    tag_counts = Counter()
+    total_items = 0
+    for items in data["menus"].values():
+        for item in items:
+            total_items += 1
+            for tag in item.get("dietary_tags", []):
+                tag_counts[tag] += 1
+    print(f"menu items with at least one dietary tag: out of {total_items} total")
+    print("tag frequency across all items:", dict(tag_counts))
+
 
 def _print_profile(p: dict):
     print(json.dumps(

@@ -11,3 +11,10 @@ build/
 backend/data/*.csv
 backend/data/*.json
 !backend/data/.gitkeep
+
+# Original planning docs, working documents only, not part of the public repo.
+/MASTER_PLAN.md
+/docs/PDR.md
+
+# Local Claude Code settings, not project content.
+/.claude/
