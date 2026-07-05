@@ -55,6 +55,10 @@ export function MarketingView() {
   }
 
   const displayedCustomers = searchResult ? searchResult.results : customers;
+  const sortedByRisk = useMemo(
+    () => [...displayedCustomers].sort((a, b) => b.value_at_risk - a.value_at_risk),
+    [displayedCustomers],
+  );
   const activeFilters = searchResult
     ? Object.entries(searchResult.filter_applied).filter(([, v]) => v !== null && v !== "value_at_risk")
     : [];
@@ -188,39 +192,63 @@ export function MarketingView() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <div className="space-y-2">
-            {displayedCustomers.length === 0 && (
-              <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
-                No faded customers match that search.
+          {displayedCustomers.length === 0 && (
+            <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm text-gray-400">
+              No faded customers match that search.
+            </div>
+          )}
+
+          {displayedCustomers.length > 0 && (
+            <div className="space-y-4">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Most at risk
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {sortedByRisk.slice(0, 5).map((c) => (
+                    <button
+                      key={c.customer_id}
+                      onClick={() => selectCustomer(c.customer_id)}
+                      className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                        selectedId === c.customer_id
+                          ? "border-revi-coral bg-revi-coral text-white shadow-sm"
+                          : "border-gray-200 text-gray-600 hover:border-revi-coral/40"
+                      }`}
+                    >
+                      {c.name}
+                      <span className={selectedId === c.customer_id ? "text-white/80" : "text-gray-400"}>
+                        ${c.value_at_risk.toFixed(0)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            )}
-            {displayedCustomers.map((c) => (
-              <button
-                key={c.customer_id}
-                onClick={() => selectCustomer(c.customer_id)}
-                className={`flex w-full items-center gap-3 rounded-xl border bg-white p-3.5 text-left shadow-sm transition hover:border-revi-coral hover:shadow-md ${
-                  selectedId === c.customer_id ? "border-revi-coral bg-revi-coral/5" : "border-gray-100"
-                }`}
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-revi-navy-800/5 text-sm font-bold text-revi-navy-700">
-                  {c.name.charAt(0)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium text-revi-navy-800">{c.name}</div>
-                  <div className="truncate text-xs text-gray-400">
-                    {c.matched_item_name ?? "no favorite yet"}
-                    {c.matched_category && <span className="text-revi-coral"> ({c.matched_category})</span>}
-                    {" · "}
-                    {c.recency_days}d ago · {c.num_orders} orders
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <div className="font-semibold text-revi-navy-700">${c.value_at_risk.toFixed(2)}</div>
-                  <div className="text-xs text-gray-400">at risk</div>
-                </div>
-              </button>
-            ))}
-          </div>
+
+              <div>
+                <label
+                  htmlFor="customer-picker"
+                  className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-400"
+                >
+                  Or pick from all {displayedCustomers.length} faded customers
+                </label>
+                <select
+                  id="customer-picker"
+                  value={selectedId ?? ""}
+                  onChange={(e) => e.target.value && selectCustomer(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:border-revi-coral focus:outline-none"
+                >
+                  <option value="" disabled>
+                    Select a customer...
+                  </option>
+                  {sortedByRisk.map((c) => (
+                    <option key={c.customer_id} value={c.customer_id}>
+                      {c.name} — ${c.value_at_risk.toFixed(2)} at risk, {c.recency_days}d ago
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="lg:col-span-2">
