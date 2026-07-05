@@ -21,4 +21,8 @@ RUN python -c "from app.core.item_intelligence import _get_embedding_model; _get
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form (not exec form) so ${PORT} is substituted by the shell: Railway
+# and similar platforms inject PORT at runtime and expect the container to
+# bind to it. Falls back to 8000 for local docker-compose use, where PORT
+# isn't set.
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
