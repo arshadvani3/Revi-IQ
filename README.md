@@ -1,5 +1,7 @@
 # Revi IQ
 
+**Live demo: [revi-iq.vercel.app](https://revi-iq.vercel.app)**
+
 A portfolio project demonstrating LLM engineering and applied ML, built around a restaurant-network product concept. It's a technical demo, not production software, but it runs end to end with real AI calls, not mockups.
 
 The product concept is inspired by [Revi](https://getrevi.com), a restaurant POS + kiosk + loyalty platform. Revi's brand palette (the warm orange/coral used throughout this UI) was pulled directly from getrevi.com's live CSS bundle. Everything else here, the code, the data, the architecture, is original work built for this demo.
@@ -24,7 +26,7 @@ All three views are fully clickable, backed by a real API, with a real LLM behin
 
 **Discover tab**: pick a diner and see a restaurant in the network they haven't visited, with a grounded reason why they'd like it. Check "Explain this recommendation" to see the taste-match and collaborative-filtering scores behind the pick.
 
-**Marketing tab**: see a ranked list of customers who've stopped ordering, worst-at-risk first. Click one to generate a win-back message. Try the "Ask in plain English" search box with something like *"customers who love burgers and are high value"* and watch an LLM turn that into a real filter.
+**Marketing tab**: the top 5 customers most at risk of churning show up as quick-pick chips, with the rest of the faded-customer list in a searchable dropdown below. Pick one to generate a win-back message. Try the "Ask in plain English" search box with something like *"customers who love burgers and are high value"* and watch an LLM turn that into a real filter, narrowing both the chips and the dropdown.
 
 ## Screenshots
 
